@@ -49,7 +49,11 @@ export default function ProductsPanel({ refreshTrigger }) {
     });
 
     // New Filters/Sort
-    const [statusFilter, setStatusFilter] = useState('all'); // all, active, inactive
+    const [statusFilter, setStatusFilter] = useState('all'); // all, active, inactive, deleted
+    // Pestaña "Eliminados": se pide aparte, solo al abrirla (la lista normal ya no los trae)
+    const [deletedProducts, setDeletedProducts] = useState([]);
+    const [deletedLoading, setDeletedLoading] = useState(false);
+    const isDeletedView = statusFilter === 'deleted';
     const [sortOption, setSortOption] = usePersistentState('admin.products.sort', 'name_asc', {
         allowed: SORT_OPTIONS,
         sync: true,
@@ -168,8 +172,31 @@ export default function ProductsPanel({ refreshTrigger }) {
 
     // --- Actions ---
 
-    const handleDelete = async (id) => {
-        const ok = await askConfirm({ title: 'Eliminar producto', message: 'Confirmar eliminación? Esta acción ' + (true ? 'inhabilitará' : 'borrará') + ' el producto.', confirmText: 'Eliminar', cancelText: 'Cancelar' });
+    const fetchDeletedProducts = useCallback(async () => {
+        setDeletedLoading(true);
+        try {
+            const res = await productService.getDeletedProducts();
+            setDeletedProducts(Array.isArray(res.data) ? res.data : []);
+        } catch (error) {
+            console.error('Error loading deleted products:', error);
+            toast.error('Error al cargar los productos eliminados');
+        } finally {
+            setDeletedLoading(false);
+        }
+    }, [toast]);
+
+    useEffect(() => {
+        if (isDeletedView) fetchDeletedProducts();
+    }, [isDeletedView, fetchDeletedProducts]);
+
+    const handleDelete = async (product) => {
+        const { id } = product;
+        const ok = await askConfirm({
+            title: 'Eliminar producto',
+            message: `¿Eliminar "${product.nombre}"? Sale de la lista de productos, del catálogo y del Stock Real. Sus ventas y su historial se conservan, y lo puedes restaurar en la pestaña Eliminados.`,
+            confirmText: 'Eliminar',
+            cancelText: 'Cancelar',
+        });
         if (!ok) return;
         try {
             const response = await productService.deleteProduct(id);
@@ -182,11 +209,23 @@ export default function ProductsPanel({ refreshTrigger }) {
             link.click();
             link.parentNode.removeChild(link);
 
-            toast.success('Producto eliminado correctamente. Huella descargada.');
+            toast.success('Producto eliminado. Ya no sale en la lista ni en Stock Real. Huella descargada.');
             fetchProducts();
         } catch (error) {
             console.error('Delete error:', error);
             toast.error('Error al eliminar producto');
+        }
+    };
+
+    const handleRestore = async (product) => {
+        try {
+            await productService.restoreProduct(product.id);
+            setDeletedProducts(prev => prev.filter(p => p.id !== product.id));
+            toast.success(`"${product.nombre}" volvió a la lista como inactivo. Actívalo con el interruptor para venderlo.`);
+            fetchProducts();
+        } catch (error) {
+            console.error('Restore error:', error);
+            toast.error('Error al restaurar el producto');
         }
     };
 
@@ -265,7 +304,7 @@ export default function ProductsPanel({ refreshTrigger }) {
     // Filtro + orden memoizados (evita re-filtrar/re-ordenar en cada render/tecla).
     // Mismo resultado que antes; solo se recalcula si cambian products/statusFilter/sortOption.
     const displayProducts = useMemo(() => {
-        let dp = [...products];
+        let dp = statusFilter === 'deleted' ? [...deletedProducts] : [...products];
         if (statusFilter === 'active') dp = dp.filter(p => p.active);
         if (statusFilter === 'inactive') dp = dp.filter(p => !p.active);
         dp.sort((a, b) => {
@@ -278,7 +317,7 @@ export default function ProductsPanel({ refreshTrigger }) {
             return 0;
         });
         return dp;
-    }, [products, statusFilter, sortOption]);
+    }, [products, deletedProducts, statusFilter, sortOption]);
 
     return (
         <div className="inv-page inv-products">
@@ -454,7 +493,8 @@ export default function ProductsPanel({ refreshTrigger }) {
                         {[
                             { id: 'all', label: 'Todos' },
                             { id: 'active', label: 'Activos' },
-                            { id: 'inactive', label: 'Inactivos' }
+                            { id: 'inactive', label: 'Inactivos' },
+                            { id: 'deleted', label: 'Eliminados' }
                         ].map(opt => (
                             <button
                                 key={opt.id}
@@ -535,7 +575,7 @@ export default function ProductsPanel({ refreshTrigger }) {
                     // displayProducts ya viene filtrado y ordenado (memoizado arriba)
                     // Carga: tarjetas de esqueleto con la forma de la grilla (el texto queda
                     // para lectores de pantalla)
-                    if (loading) return (
+                    if (loading || (isDeletedView && deletedLoading)) return (
                         <div className={`inv-grid inv-grid--cols-${gridColumns}`} role="status" aria-busy="true">
                             <span className="ui-sr-only">Cargando productos...</span>
                             {[0, 1, 2, 3, 4, 5].map(i => (
@@ -553,8 +593,8 @@ export default function ProductsPanel({ refreshTrigger }) {
 
                     if (displayProducts.length === 0) return (
                         <div className="ui-empty">
-                            <span className="material-icons-round ui-empty-icon" aria-hidden="true">search_off</span>
-                            <p className="ui-empty-title">No se encontraron productos.</p>
+                            <span className="material-icons-round ui-empty-icon" aria-hidden="true">{isDeletedView ? 'delete_outline' : 'search_off'}</span>
+                            <p className="ui-empty-title">{isDeletedView ? 'No hay productos eliminados.' : 'No se encontraron productos.'}</p>
                         </div>
                     );
 
@@ -562,7 +602,7 @@ export default function ProductsPanel({ refreshTrigger }) {
                         <div className={`inv-grid inv-grid--cols-${gridColumns} ui-stagger`}>
                             {displayProducts.map(product => {
                                 // ... Render ...
-                                const isLowStock = product.stock < (product.reorderPoint || 10);
+                                const isLowStock = !isDeletedView && product.stock < (product.reorderPoint || 10);
                                 return (
                                     <article key={product.id} className={`inv-product-card${isLowStock ? ' is-low' : ''}`}>
                                         {isLowStock && product.active && (
@@ -589,7 +629,9 @@ export default function ProductsPanel({ refreshTrigger }) {
                                             />
                                             {!product.active && (
                                                 <div className="inv-product-inactive">
-                                                    <span className="ui-badge ui-badge--neutral">INACTIVO</span>
+                                                    {isDeletedView
+                                                        ? <span className="ui-badge ui-badge--danger">ELIMINADO</span>
+                                                        : <span className="ui-badge ui-badge--neutral">INACTIVO</span>}
                                                 </div>
                                             )}
                                         </div>
@@ -597,15 +639,17 @@ export default function ProductsPanel({ refreshTrigger }) {
                                         <div className="inv-product-body">
                                             <div className="inv-product-head">
                                                 <h3 className="inv-product-name">{product.nombre}</h3>
-                                                <label className="ui-switch ui-switch--plain inv-switch" title={product.active ? "Desactivar" : "Activar"} onClick={e => e.stopPropagation()}>
-                                                    <input
-                                                        type="checkbox"
-                                                        aria-label={product.active ? 'Desactivar' : 'Activar'}
-                                                        checked={product.active}
-                                                        onChange={() => handleToggleStatus(product)}
-                                                    />
-                                                    <span className="ui-switch-track"><span className="ui-switch-thumb" /></span>
-                                                </label>
+                                                {!isDeletedView && (
+                                                    <label className="ui-switch ui-switch--plain inv-switch" title={product.active ? "Desactivar" : "Activar"} onClick={e => e.stopPropagation()}>
+                                                        <input
+                                                            type="checkbox"
+                                                            aria-label={product.active ? 'Desactivar' : 'Activar'}
+                                                            checked={product.active}
+                                                            onChange={() => handleToggleStatus(product)}
+                                                        />
+                                                        <span className="ui-switch-track"><span className="ui-switch-thumb" /></span>
+                                                    </label>
+                                                )}
                                             </div>
 
                                             <div className="inv-product-tag">
@@ -636,17 +680,25 @@ export default function ProductsPanel({ refreshTrigger }) {
                                             </div>
                                         </div>
 
-                                        <div className="inv-product-actions">
-                                            <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => openStockModal(product)} title="Sumar Stock (Llegada)">
-                                                <span className="material-icons-round inv-icon--success" aria-hidden="true">add_box</span> Llegada
-                                            </button>
-                                            <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => openEditModal(product)}>
-                                                <span className="material-icons-round inv-icon--primary" aria-hidden="true">edit</span> Editar
-                                            </button>
-                                            <button type="button" className="ui-icon-btn ui-icon-btn--bordered ui-icon-btn--danger" onClick={() => handleDelete(product.id)} title="Eliminar" aria-label="Eliminar">
-                                                <span className="material-icons-round" aria-hidden="true">delete</span>
-                                            </button>
-                                        </div>
+                                        {isDeletedView ? (
+                                            <div className="inv-product-actions">
+                                                <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => handleRestore(product)} aria-label={`Restaurar ${product.nombre}`}>
+                                                    <span className="material-icons-round inv-icon--primary" aria-hidden="true">restore_from_trash</span> Restaurar
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <div className="inv-product-actions">
+                                                <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => openStockModal(product)} title="Sumar Stock (Llegada)">
+                                                    <span className="material-icons-round inv-icon--success" aria-hidden="true">add_box</span> Llegada
+                                                </button>
+                                                <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => openEditModal(product)}>
+                                                    <span className="material-icons-round inv-icon--primary" aria-hidden="true">edit</span> Editar
+                                                </button>
+                                                <button type="button" className="ui-icon-btn ui-icon-btn--bordered ui-icon-btn--danger" onClick={() => handleDelete(product)} title="Eliminar" aria-label="Eliminar">
+                                                    <span className="material-icons-round" aria-hidden="true">delete</span>
+                                                </button>
+                                            </div>
+                                        )}
                                     </article>
                                 );
                             })}

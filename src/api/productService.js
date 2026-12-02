@@ -115,6 +115,16 @@ const productService = {
         });
     },
 
+    // Pestaña "Eliminados": productos eliminados (ya no salen en la lista ni en Stock Real)
+    getDeletedProducts: async () => {
+        return client.get('/admin/products/deleted');
+    },
+
+    // Devuelve un producto eliminado a la lista, inactivo
+    restoreProduct: async (id) => {
+        return client.post(`/admin/products/${id}/restore`);
+    },
+
     // --- Inventory History ---
 
     getInventoryHistory: async (params) => {
