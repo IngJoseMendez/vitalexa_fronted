@@ -1,0 +1,45 @@
+/* src/components/SaleTypeChoice.css
+   Selector Crédito / Contado del carrito. Usa las tarjetas de elección del sistema de diseño
+   (.ui-choice); aquí solo se ajusta el tamaño para que las dos opciones queden lado a lado
+   también en el celular (la grilla general pasa a una columna bajo 640px). */
+
+.ui-choice-grid.sale-type-choice {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.sale-type-choice .ui-choice {
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.sale-type-choice .ui-choice-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.sale-type-choice .ui-choice-icon.material-icons-round {
+  font-size: 19px;
+}
+
+.sale-type-choice .ui-choice-title {
+  font-size: var(--text-sm);
+}
+
+.sale-type-choice .ui-choice-desc {
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+
+.sale-type-choice .ui-choice.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Celulares angostos: sin icono para que el texto no se parta */
+@media (max-width: 380px) {
+  .sale-type-choice .ui-choice-icon {
+    display: none;
+  }
+}

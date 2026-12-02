@@ -19,6 +19,9 @@ import AssortmentSelectionModal from '../components/modals/AssortmentSelectionMo
 import AssortmentCartDetail from '../components/AssortmentCartDetail';
 import VendorProductCard from '../components/VendorProductCard';
 import SearchableSelect from '../components/SearchableSelect';
+import SaleTypeChoice from '../components/SaleTypeChoice';
+import SaleTypeBadge from '../components/SaleTypeBadge';
+import { DEFAULT_SALE_TYPE } from '../utils/saleType';
 import '../components/MiNominaPanel.css';
 import { PanelFallback, LazyErrorBoundary, lazyWithRetry } from '../components/LazyFallbacks';
 import vendedorInitService from '../api/vendedorInitService';
@@ -288,6 +291,8 @@ function NuevaVentaPanel({ refreshTrigger }) {
   const [loading, setLoading] = useState(true);
   const [allowNoClient, setAllowNoClient] = useState(false);
   const [notas, setNotas] = useState('');
+  // Crédito (30 días) o contado (paga al recibir). Cada venta nueva empieza en crédito.
+  const [saleType, setSaleType] = useState(DEFAULT_SALE_TYPE);
   const [searchTerm, setSearchTerm] = useState('');
   const [gridColumns, setGridColumns] = usePersistentState('vendedora.newSale.columns', 2, {
     allowed: GRID_COLUMN_OPTIONS,
@@ -658,6 +663,7 @@ function NuevaVentaPanel({ refreshTrigger }) {
         // Gratis escogidos de cada surtido, en el mismo orden que promotionIds
         assortmentSelections: buildAssortmentSelections(promotionsCart),
         notas: notas.trim() || null,
+        saleType,
         includeFreight: includeFreight || false,
         isFreightBonified: includeFreight ? isFreightBonified : false,
         freightCustomText: includeFreight ? freightCustomText : null,
@@ -686,6 +692,7 @@ function NuevaVentaPanel({ refreshTrigger }) {
 
       // Limpiar formulario
       setNotas('');
+      setSaleType(DEFAULT_SALE_TYPE); // la próxima venta vuelve a crédito
       setCart([]);
       setBonifiedCart([]); // ✅ Clear bonified
       setPromotionsCart([]);
@@ -911,6 +918,8 @@ function NuevaVentaPanel({ refreshTrigger }) {
                 Venta sin cliente (confirmo que estoy seguro)
               </label>
             </div>
+
+            <SaleTypeChoice name="tipo-venta" value={saleType} onChange={setSaleType} disabled={submitting} />
 
             <div className="ui-field vd-field">
               <label htmlFor="notas" className="ui-label vd-label">
@@ -1306,6 +1315,8 @@ function NuevaVentaPanel({ refreshTrigger }) {
                 </label>
               </div>
 
+              <SaleTypeChoice name="tipo-venta-mobile" value={saleType} onChange={setSaleType} disabled={submitting} />
+
               <div className="ui-field vd-field">
                 <label htmlFor="notas-mobile" className="ui-label vd-label">
                   <span className="material-icons-round" aria-hidden="true">notes</span>
@@ -1616,7 +1627,10 @@ function VentasCompletadasPanel({ refreshTrigger }) {
           {filteredAndSortedOrders.map(order => (
             <div key={order.id} className={`venta-card completed ui-stripe ui-stripe--success payment-${order.paymentStatus?.toLowerCase() || 'pending'}`}>
               <div className="venta-header">
-                <span className="venta-id">{formatOrderLabel(order)}</span>
+                <div className="venta-header-main">
+                  <span className="venta-id">{formatOrderLabel(order)}</span>
+                  <SaleTypeBadge saleType={order.saleType} />
+                </div>
                 <span className="venta-status status-completado ui-badge ui-badge--success">
                   <span className="material-icons-round" aria-hidden="true">check_circle</span> COMPLETADO
                 </span>
@@ -2385,6 +2399,7 @@ function MisVentasPanel({ refreshTrigger }) {
                   {order.isSROrder && (
                     <span className="tag-badge tag-sr">S/N</span>
                   )}
+                  <SaleTypeBadge saleType={order.saleType} />
                 </div>
                 <span className={`venta-status ui-badge status-${order.estado ? order.estado.toLowerCase() : 'pendiente'}`}>
                   {order.estado === 'PENDING_PROMOTION_COMPLETION' ? (

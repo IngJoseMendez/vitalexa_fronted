@@ -12,6 +12,7 @@ import { tagService } from '../api/tagService'; // Added Tag Service
 import { TagBadge, TagFilterBar } from '../components/TagComponents';
 import { EXPORT_FORMATS } from '../components/ExportButton';
 import { avatarTone, avatarInitials } from '../utils/avatarTone';
+import SaleTypeBadge from '../components/SaleTypeBadge';
 // Las pestañas Clientes, Stock real, Nómina y Transferencias y los modales de órdenes se cargan
 // bajo demanda (ver los lazyWithRetry() debajo de los imports). Sus hojas de estilo se importan
 // AQUÍ, en el mismo orden en que llegaban antes a través de cada componente, para que la
@@ -595,6 +596,8 @@ function OrdersTab({ orders, onSelectOrder, onOpenHistoricalModal }) {
                     {order.isSROrder && (
                       <span className="tag-badge tag-sr">S/N</span>
                     )}
+                    {/* Contado: hay que cobrar al entregar (crédito no se marca: es lo normal) */}
+                    <SaleTypeBadge saleType={order.saleType} />
                     {/* Payment Status Badge */}
                     {order.paymentStatus && (
                       <span className={`ui-badge ${order.paymentStatus === 'PAID' ? 'ui-badge--success' : order.paymentStatus === 'PARTIAL' ? 'ui-badge--warning' : 'ui-badge--neutral'}`}>

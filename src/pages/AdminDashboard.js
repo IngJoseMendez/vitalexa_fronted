@@ -20,6 +20,7 @@ import '../components/modals/ProductFormModal.css'; // ProductsPanel
 import '../components/modals/PhysicalCountModal.css'; // ProductsPanel, StockReportPanel
 import '../styles/areas/StockReportPanel.css';
 import AdminDiscountSection from '../components/AdminDiscountSection';
+import SaleTypeBadge from '../components/SaleTypeBadge';
 import '../styles/areas/PayrollPanel.css';
 import '../styles/areas/AssortmentSelectionModal.css'; // OrderDetailModal (OrderManagementModal)
 import '../components/modals/OrderAnnulationModal.css';
@@ -869,6 +870,8 @@ function OrdersPanel({ refreshTrigger }) {
                     {order.isSROrder && (
                       <span className="tag-badge tag-sr">S/N</span>
                     )}
+                    {/* Contado: hay que cobrar al entregar (crédito no se marca: es lo normal) */}
+                    <SaleTypeBadge saleType={order.saleType} />
                     {/* Promotion Badge */}
                     {hasPromotions && (
                       <span className="ui-badge ui-badge--primary adm-promo-badge">

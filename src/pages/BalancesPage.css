@@ -720,6 +720,25 @@
     font-size: 15px;
 }
 
+/* Vencimiento de la factura (mora POR factura): gris si está en plazo, rojo si ya venció */
+.balances-page .bp-order-due {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: var(--space-1);
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.balances-page .bp-order-due .material-icons-round {
+    font-size: 15px;
+}
+
+.balances-page .bp-order-due.is-overdue {
+    color: var(--color-danger-text);
+}
+
 /* Mini barra de pago de la factura */
 .balances-page .bp-order-progress {
     max-width: 280px;

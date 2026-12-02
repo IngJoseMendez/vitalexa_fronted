@@ -8,6 +8,8 @@ import { useConfirm } from '../components/ConfirmDialog';
 import SearchableSelect from '../components/SearchableSelect';
 import usePersistentState from '../hooks/usePersistentState';
 import { avatarTone, avatarInitials } from '../utils/avatarTone';
+import { formatDueDate, isToday, overdueDaysLabel } from '../utils/saleType';
+import SaleTypeBadge from '../components/SaleTypeBadge';
 // Los modales (detalle de orden, historial de pagos y registrar pago) se cargan bajo demanda:
 // ver los lazyWithRetry() debajo de los imports. Sus hojas de estilo se importan AQUÍ, en el mismo orden
 // en que llegaban antes, para que la cascada CSS no cambie y los chunks diferidos no traigan CSS.
@@ -902,21 +904,23 @@ function ClientDetailView({ client, onRefresh, userRole, refreshKey }) {
     // Hacia abajo: con un saldo mínimo pendiente nunca se lee "100 %"
     const paidPctLabel = Math.floor(paidPct);
 
-    // Factura vencida (franja y monto en rojo). El backend calcula la mora del cliente
-    // (daysOverdue) desde la factura con saldo más antigua; con esa misma referencia, una factura
-    // con saldo está vencida si su fecha es anterior a "fecha más antigua + días de mora"
-    // (así no se repite aquí el plazo de pago del backend). Sin mora no hay facturas vencidas.
+    // Mora POR FACTURA (franja y monto en rojo). El backend la calcula en cada factura según su
+    // tipo de venta (crédito: vence 30 días después de la fecha de factura; contado: el mismo día)
+    // y la manda en daysOverdue / dueDate. Un backend anterior no los manda: entonces se deduce
+    // como antes, con la mora del cliente y su factura con saldo más antigua (todo era crédito).
     const pendingInvoiceDays = (clientDetail?.pendingOrders || [])
         .filter(o => o.pendingAmount > 0)
         .map(o => invoiceDayNumber(o.fecha))
         .filter(d => d !== null);
-    const overdueCutoff = hasMora && pendingInvoiceDays.length > 0
+    const legacyOverdueCutoff = hasMora && pendingInvoiceDays.length > 0
         ? Math.min(...pendingInvoiceDays) + clientDetail.daysOverdue
         : null;
-    const isInvoiceOverdue = (order) => {
-        if (overdueCutoff === null || !(order.pendingAmount > 0)) return false;
+    const invoiceOverdueDays = (order) => {
+        if (!(order.pendingAmount > 0)) return 0;
+        if (typeof order.daysOverdue === 'number') return order.daysOverdue;
+        if (legacyOverdueCutoff === null) return 0;
         const day = invoiceDayNumber(order.fecha);
-        return day !== null && day < overdueCutoff;
+        return day !== null && day < legacyOverdueCutoff ? legacyOverdueCutoff - day : 0;
     };
 
     return (
@@ -1218,7 +1222,8 @@ function ClientDetailView({ client, onRefresh, userRole, refreshKey }) {
                                         : { text: 'Pendiente', tone: 'warning' };
                                 // Solo presentación: franja de 4px por estado (vencida = rojo),
                                 // montos con color y mini barra de pago (mismos valores mostrados)
-                                const overdue = isInvoiceOverdue(order);
+                                const overdueDays = invoiceOverdueDays(order);
+                                const overdue = overdueDays > 0;
                                 const stripeTone = overdue ? 'danger' : statusInfo.tone;
                                 // Saldada (incluye facturas en $0): barra llena, igual que su badge "Pagado"
                                 const orderPaidPct = order.pendingAmount <= 0
@@ -1247,7 +1252,26 @@ function ClientDetailView({ client, onRefresh, userRole, refreshKey }) {
                                                 <span className={`ui-badge ui-badge--${statusInfo.tone}`}>
                                                     {statusInfo.text}
                                                 </span>
+                                                {/* Crédito / Contado (define el vencimiento de la factura) */}
+                                                <SaleTypeBadge saleType={order.saleType} showCredit />
                                             </div>
+                                            {/* Vencimiento de ESTA factura (solo si aún debe) */}
+                                            {order.pendingAmount > 0 && order.dueDate && (
+                                                <div className={`bp-order-due${overdue ? ' is-overdue' : ''}`}>
+                                                    <span className="material-icons-round" aria-hidden="true">
+                                                        {overdue ? 'event_busy' : 'event_available'}
+                                                    </span>
+                                                    {overdue ? (
+                                                        <span>
+                                                            Venció el {formatDueDate(order.dueDate)} · <strong>{overdueDaysLabel(overdueDays)}</strong>
+                                                        </span>
+                                                    ) : (
+                                                        <span>
+                                                            {isToday(order.dueDate) ? 'Vence hoy' : `Vence el ${formatDueDate(order.dueDate)}`}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
                                             {/* Mini barra de pago de la factura (verde) */}
                                             <div
                                                 className="ui-progress ui-progress--sm ui-progress--success bp-order-progress"
