@@ -9,7 +9,7 @@ export default function SaleTypeChoice({ value, onChange, name, disabled = false
     const labelId = `${name}-label`;
     return (
         <div className="ui-field vd-field sale-type-field">
-            <span id={labelId} className="ui-label vd-label">
+            <span id={labelId} className="ui-label vd-label sale-type-label">
                 <span className="material-icons-round" aria-hidden="true">request_quote</span>
                 Tipo de venta
             </span>

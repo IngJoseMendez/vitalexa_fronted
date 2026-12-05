@@ -3,6 +3,19 @@
    (.ui-choice); aquí solo se ajusta el tamaño para que las dos opciones queden lado a lado
    también en el celular (la grilla general pasa a una columna bajo 640px). */
 
+/* Etiqueta con icono: aquí y no solo en .vendedor-dashboard, porque el selector también está
+   en Nueva Venta del admin */
+.sale-type-field .sale-type-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sale-type-field .sale-type-label .material-icons-round {
+  font-size: 16px;
+  color: var(--color-text-muted);
+}
+
 .ui-choice-grid.sale-type-choice {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);

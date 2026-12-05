@@ -245,3 +245,46 @@ test('un producto eliminado o desactivado en Inventario no sale en el catálogo 
     expect(await screen.findByText('Aceite', { selector: '.product-item-name' })).toBeInTheDocument();
     expect(screen.queryByText('Crema Retirada')).not.toBeInTheDocument();
 });
+
+test('la admin escoge Crédito o Contado como la vendedora: Crédito por defecto y vuelve a Crédito tras vender', async () => {
+    render(<AdminNuevaVentaPanel />);
+
+    const credito = await screen.findByRole('radio', { name: /Crédito/ });
+    const contado = screen.getByRole('radio', { name: /Contado/ });
+    expect(credito).toBeChecked();
+    expect(contado).not.toBeChecked();
+
+    fireEvent.click(contado);
+    expect(contado).toBeChecked();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar Aceite' }));
+    const vendorSelect = screen.getByLabelText(/^Vendedor/);
+    fireEvent.change(vendorSelect, { target: { value: 'nina' } });
+    chooseOption('NinaTorres');
+    expect(await screen.findByText('1 clientes encontrados')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Cliente'), { target: { value: 'uno' } });
+    chooseOption('Cliente Uno');
+    fireEvent.click(screen.getByRole('button', { name: /Finalizar Venta/ }));
+
+    await waitFor(() => expect(client.post).toHaveBeenCalled());
+    const [url, body] = client.post.mock.calls[0];
+    expect(url).toBe('/admin/orders');
+    expect(body.saleType).toBe('CONTADO');
+
+    // La próxima venta arranca otra vez en crédito
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Crédito/ })).toBeChecked());
+});
+
+test('si la admin no toca el selector, la venta va a crédito', async () => {
+    render(<AdminNuevaVentaPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Agregar Aceite' }));
+    fireEvent.change(screen.getByLabelText(/^Vendedor/), { target: { value: 'nina' } });
+    chooseOption('NinaTorres');
+    expect(await screen.findByText('1 clientes encontrados')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Cliente'), { target: { value: 'uno' } });
+    chooseOption('Cliente Uno');
+    fireEvent.click(screen.getByRole('button', { name: /Finalizar Venta/ }));
+
+    await waitFor(() => expect(client.post).toHaveBeenCalled());
+    expect(client.post.mock.calls[0][1].saleType).toBe('CREDITO');
+});

@@ -35,6 +35,10 @@ import AssortmentCartDetail from '../components/AssortmentCartDetail';
 import '../components/modals/CompleteOrderModal.css';
 import AdminPromotionsCatalog from '../components/AdminPromotionsCatalog';
 import SearchableSelect from '../components/SearchableSelect';
+// Después de AssortmentCartDetail y SearchableSelect, el mismo orden que en VendedorDashboard:
+// si no, el build falla por "Conflicting order" de su CSS
+import SaleTypeChoice from '../components/SaleTypeChoice';
+import { DEFAULT_SALE_TYPE } from '../utils/saleType';
 import { EXPORT_FORMATS } from '../components/ExportButton';
 import { PanelFallback, ModalFallback, LazyErrorBoundary, lazyWithRetry } from '../components/LazyFallbacks';
 import { getStatusLabel, getStatusBadgeClass } from '../utils/types';
@@ -1228,6 +1232,8 @@ export function AdminNuevaVentaPanel() {
   const [loading, setLoading] = useState(true);
   const [allowNoClient, setAllowNoClient] = useState(false);
   const [notas, setNotas] = useState('');
+  // Crédito (30 días) por defecto, como en el carrito de la vendedora; contado vence el mismo día
+  const [saleType, setSaleType] = useState(DEFAULT_SALE_TYPE);
   const [catalogView, setCatalogView] = useState('productos'); // 'productos' | 'promociones'
   // Envío de la venta en curso (evita doble clic) y clave de idempotencia del intento actual
   const [submitting, setSubmitting] = useState(false);
@@ -1538,7 +1544,8 @@ export function AdminNuevaVentaPanel() {
         isFreightBonified: false,
         freightCustomText: null,
         freightQuantity: 1,
-        sellerId: selectedVendedor
+        sellerId: selectedVendedor,
+        saleType
       };
 
       // La clave se conserva tras un envío sin confirmar: el reintento no duplica la venta
@@ -1558,6 +1565,7 @@ export function AdminNuevaVentaPanel() {
       setSelectedClient('');
       setAllowNoClient(false);
       setIsBonifiedMode(false);
+      setSaleType(DEFAULT_SALE_TYPE); // la próxima venta vuelve a crédito
     } catch (error) {
       console.error('Error al crear orden:', error);
       const status = error.response?.status;
@@ -1926,6 +1934,8 @@ export function AdminNuevaVentaPanel() {
             <span>Total</span>
             <span className="cart-total-value">${calculateTotal()}</span>
           </div>
+
+          <SaleTypeChoice name="adm-nv-tipo-venta" value={saleType} onChange={setSaleType} disabled={submitting} />
 
           <div className="ui-field">
             <label className="ui-label" htmlFor="adm-nv-notas">
