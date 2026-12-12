@@ -288,3 +288,22 @@ test('si la admin no toca el selector, la venta va a crédito', async () => {
     await waitFor(() => expect(client.post).toHaveBeenCalled());
     expect(client.post.mock.calls[0][1].saleType).toBe('CREDITO');
 });
+
+test('una vendedora desactivada (ya no trabaja) no sale para vender a su nombre', async () => {
+    client.get.mockImplementation((url) => {
+        if (url === '/admin/clients/vendedores') {
+            return Promise.resolve({ data: [
+                { id: 'v1', username: 'NinaTorres', active: true },
+                { id: 'v2', username: 'MercyMaestre', active: false },
+                { id: 'v3', username: 'ArnoldVentas' }, // backend anterior sin "active": activa
+            ] });
+        }
+        if (url === '/admin/products') return Promise.resolve({ data: productos });
+        return Promise.reject(new Error(`GET inesperado ${url}`));
+    });
+    render(<AdminNuevaVentaPanel />);
+
+    const vendedor = await screen.findByLabelText(/^Vendedor/);
+    fireEvent.focus(vendedor);
+    expect(optionLabels()).toEqual(['NinaTorres', 'ArnoldVentas']);
+});

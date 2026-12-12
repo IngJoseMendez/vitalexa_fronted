@@ -470,6 +470,12 @@ function AdminClientsPanel({ refreshTrigger }) {
         () => vendedores.map(v => ({ value: v.username, label: v.username })),
         [vendedores]
     );
+    // A una vendedora desactivada (ya no trabaja) no se le asignan clientes. Los filtros de arriba
+    // sí la muestran (su historial sigue). active ausente (backend anterior) = activa.
+    const assignableVendedores = useMemo(
+        () => vendedores.filter(v => v.active !== false),
+        [vendedores]
+    );
 
     if (loading) {
         // aria-busy: el contenedor solo aparece con fade y, al llegar los datos, el panel entra
@@ -883,7 +889,7 @@ function AdminClientsPanel({ refreshTrigger }) {
             {/* Create Client Modal */}
             {showModal && (
                 <AdminClientFormModal
-                    vendedores={vendedores}
+                    vendedores={assignableVendedores}
                     onClose={() => setShowModal(false)}
                     onSuccess={() => {
                         setShowModal(false);
@@ -896,7 +902,9 @@ function AdminClientsPanel({ refreshTrigger }) {
             {showEditModal && editingClient && (
                 <AdminClientEditModal
                     clientToEdit={editingClient}
-                    vendedores={vendedores}
+                    // La vendedora actual del cliente se deja en la lista aunque esté desactivada,
+                    // para que el selector muestre su valor
+                    vendedores={vendedores.filter(v => v.active !== false || v.id === editingClient.vendedorAsignadoId)}
                     onClose={() => {
                         setShowEditModal(false);
                         setEditingClient(null);

@@ -59,6 +59,7 @@ const InventoryHistoryPanel = lazyWithRetry(() => import(/* webpackPrefetch: tru
 const SalesHistoryPanel = lazyWithRetry(() => import(/* webpackPrefetch: true */ '../components/SalesHistoryPanel'));
 const StockReportPanel = lazyWithRetry(() => import(/* webpackPrefetch: true */ '../components/StockReportPanel'));
 const PayrollPanel = lazyWithRetry(() => import(/* webpackPrefetch: true */ '../components/PayrollPanel'));
+const VendedoresPanel = lazyWithRetry(() => import(/* webpackPrefetch: true */ '../components/VendedoresPanel'));
 const OrderDetailModal = lazyWithRetry(() =>
   import(/* webpackPrefetch: true */ '../components/modals/OrderManagementModal').then((m) => ({ default: m.OrderDetailModal }))
 );
@@ -174,6 +175,7 @@ function AdminDashboard() {
             { key: 'inventory-history', icon: 'history', label: 'Historial Inv.' },
             { key: 'stock-report', icon: 'warehouse', label: 'Stock Real' },
             { key: 'clients', icon: 'people', label: 'Clientes' },
+            { key: 'vendedoras', icon: 'badge', label: 'Vendedoras' },
             { key: 'tags', icon: 'local_offer', label: 'Etiquetas' },
             { key: 'reports', icon: 'analytics', label: 'Reportes' },
             { key: 'nomina', icon: 'payments', label: 'Nómina' },
@@ -232,6 +234,7 @@ function AdminDashboard() {
             {activeTab === 'inventory-history' && <InventoryHistoryPanel />}
             {activeTab === 'stock-report' && <StockReportPanel role="admin" />}
             {activeTab === 'clients' && <AdminClientsPanel refreshTrigger={refreshTrigger} />}
+            {activeTab === 'vendedoras' && <VendedoresPanel />}
             {/* refreshTrigger como prop (no como key): el panel recarga sus datos en su lugar sin
                 remontarse, así no se cierra el formulario abierto ni se pierde la búsqueda */}
             {activeTab === 'tags' && <TagsPanel refreshTrigger={refreshTrigger} />}
@@ -1261,7 +1264,8 @@ export function AdminNuevaVentaPanel() {
         client.get('/admin/clients/vendedores'),
         client.get('/admin/products')
       ]);
-      setVendedores(vendRes.data || []);
+      // No se vende a nombre de una vendedora desactivada (ya no trabaja); active ausente = activa
+      setVendedores((vendRes.data || []).filter(v => v.active !== false));
       // /admin/products trae también los inactivos (eliminados o desactivados en Inventario):
       // esos no se pueden vender, igual que en el catálogo de la vendedora
       const allProducts = prodRes.data.content || prodRes.data || [];

@@ -38,6 +38,7 @@ const AdminClientsPanel = lazyWithRetry(() => import(/* webpackPrefetch: true */
 const StockReportPanel = lazyWithRetry(() => import(/* webpackPrefetch: true */ '../components/StockReportPanel'));
 const PayrollPanel = lazyWithRetry(() => import(/* webpackPrefetch: true */ '../components/PayrollPanel'));
 const PaymentTransferPanel = lazyWithRetry(() => import(/* webpackPrefetch: true */ '../components/PaymentTransferPanel'));
+const VendedoresPanel = lazyWithRetry(() => import(/* webpackPrefetch: true */ '../components/VendedoresPanel'));
 const OrderDetailModal = lazyWithRetry(() =>
   import(/* webpackPrefetch: true */ '../components/modals/OrderManagementModal').then((m) => ({ default: m.OrderDetailModal }))
 );
@@ -249,6 +250,7 @@ function OwnerDashboard() {
             { key: 'orders', icon: 'inventory', label: `Órdenes (${stats?.totalOrders || 0})` },
             { key: 'products', icon: 'store', label: `Productos (${stats?.totalProducts || 0})` },
             { key: 'clients', icon: 'people', label: 'Clientes' },
+            { key: 'vendedoras', icon: 'badge', label: 'Vendedoras' },
             { key: 'metas', icon: 'trending_up', label: `Metas (${vendedores.length})` },
             { key: 'reports', icon: 'insights', label: 'Reportes' },
             { key: 'stock-report', icon: 'warehouse', label: 'Stock Real' },
@@ -321,6 +323,7 @@ function OwnerDashboard() {
               />
             )}
             {activeTab === 'clients' && <AdminClientsPanel refreshTrigger={refreshTrigger} />}
+            {activeTab === 'vendedoras' && <VendedoresPanel />}
             {activeTab === 'metas' && (
               <SaleGoalsTab
                 vendedores={vendedores}
